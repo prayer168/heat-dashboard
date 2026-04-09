@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>熱的作用與傳播 — 互動視覺儀表板</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --fire:   #ff6b35;
+  --warm:   #ffa500;
+  --cool:   #4fc3f7;
+  --cold:   #29b6f6;
+  --accent: #ff4500;
+  --gold:   #ffd700;
+  --teal:   #00bcd4;
+  --green:  #66bb6a;
+  --purple: #ab47bc;
+  --card-bg: rgba(255,255,255,0.06);
+  --card-border: rgba(255,255,255,0.12);
+}
+
+body {
+  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  background: linear-gradient(135deg, #0d0d0d 0%, #1a0a00 40%, #0a0a1a 100%);
+  min-height: 100vh;
+  color: #f0f0f0;
+  overflow-x: hidden;
+}
+
+/* ───── HEADER ───── */
+header {
+  text-align: center;
+  padding: 50px 20px 30px;
+  position: relative;
+  overflow: hidden;
+}
+header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,100,0,0.25) 0%, transparent 70%);
+  pointer-events: none;
+}
+header .fire-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #ff4500, #ffd700, #ff6b35, #ff4500);
+  background-size: 200% 100%;
+  animation: fireBar 2s linear infinite;
+}
+@keyframes fireBar { to { background-position: 200% 0; } }
+
+header h1 {
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  font-weight: 900;
+  background: linear-gradient(135deg, #ffd700, #ff6b35, #ff4500);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  letter-spacing: 2px;
+}
+header p.subtitle {
+  margin-top: 10px;
+  font-size: 1rem;
+  color: rgba(255,255,255,0.6);
+  letter-spacing: 3px;
+}
+
+/* ───── NAV TABS ───── */
+.nav-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px 20px 0;
+}
+.nav-tab {
+  padding: 10px 22px;
+  border-radius: 30px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: rgba(255,255,255,0.7);
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: all .3s;
+  backdrop-filter: blur(8px);
+  font-family: inherit;
+}
+.nav-tab:hover, .nav-tab.active {
+  background: linear-gradient(135deg, #ff6b35, #ff4500);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 4px 20px rgba(255,100,0,0.4);
+  transform: translateY(-2px);
+}
+
+/* ───── SECTIONS ───── */
+.section {
+  display: none;
+  padding: 30px 20px 60px;
+  max-width: 1200px;
+  margin: 0 auto;
+  animation: fadeUp .5s ease;
+}
+.section.active { display: block; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.section-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.section-title .icon { font-size: 1.8rem; }
+.section-desc {
+  color: rgba(255,255,255,0.55);
+  font-size: 0.9rem;
+  margin-bottom: 30px;
+  margin-left: 48px;
+  line-height: 1.6;
+}
+
+/* ───── CARDS GRID ───── */
+.cards { display: grid; gap: 20px; }
+.cards-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.cards-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 24px;
+  backdrop-filter: blur(10px);
+  transition: transform .3s, box-shadow .3s;
+}
+.card:hover { transform: translateY(-4px); box-shadow: 0 10px 40px rgba(255,100,0,.2); }
+.card h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+  color: var(--gold);
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* ───── CANVAS AREAS ───── */
+canvas { border-radius: 12px; display: block; width: 100%; }
+
+/* ───── SLIDER ───── */
+.slider-wrap { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.slider-wrap label { font-size: 0.85rem; color: rgba(255,255,255,0.6); white-space: nowrap; }
+input[type=range] {
+  flex: 1; accent-color: var(--fire);
+  height: 6px; border-radius: 3px; cursor: pointer;
+}
+.val-badge {
+  background: linear-gradient(135deg, #ff6b35, #ff4500);
+  color: #fff; font-weight: 700;
+  padding: 3px 10px; border-radius: 20px; font-size: 0.85rem; min-width: 60px; text-align: center;
+}
+
+/* ───── INFO PILLS ───── */
+.pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pill {
+  padding: 5px 14px; border-radius: 20px;
+  font-size: 0.8rem; font-weight: 600; line-height: 1.4;
+}
+.pill-fire  { background: rgba(255,107,53,.2); border: 1px solid rgba(255,107,53,.4); color: #ff9a6c; }
+.pill-cool  { background: rgba(79,195,247,.2); border: 1px solid rgba(79,195,247,.4); color: #81d4fa; }
+.pill-green { background: rgba(102,187,106,.2); border: 1px solid rgba(102,187,106,.4); color: #a5d6a7; }
+.pill-gold  { background: rgba(255,215,0,.2);   border: 1px solid rgba(255,215,0,.4);   color: #ffd54f; }
+.pill-teal  { background: rgba(0,188,212,.2);   border: 1px solid rgba(0,188,212,.4);   color: #80deea; }
+
+/* ───── COMPARISON TABLE ───── */
+.cmp-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.88rem; }
+.cmp-table th {
+  padding: 10px 14px; background: rgba(255,107,53,.2);
+  text-align: left; font-weight: 700; color: var(--gold);
+  border-bottom: 1px solid var(--card-border);
+}
+.cmp-table td {
+  padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.06);
+  vertical-align: top; line-height: 1.5;
+}
+.cmp-table tr:hover td { background: rgba(255,255,255,0.04); }
+
+/* ───── TEMPERATURE GAUGE ───── */
+.gauge-wrap { position: relative; width: 140px; margin: 0 auto 10px; }
+
+/* ───── QUIZ ───── */
+.quiz-q { font-size: 1rem; font-weight: 600; margin-bottom: 14px; line-height: 1.6; }
+.quiz-opts { display: grid; gap: 8px; }
+.quiz-opt {
+  padding: 10px 16px; border-radius: 12px;
+  background: rgba(255,255,255,0.06); border: 1px solid var(--card-border);
+  cursor: pointer; font-size: 0.9rem; transition: all .2s; font-family: inherit; color: inherit;
+  text-align: left;
+}
+.quiz-opt:hover { background: rgba(255,107,53,.15); border-color: rgba(255,107,53,.4); }
+.quiz-opt.correct { background: rgba(102,187,106,.25); border-color: #66bb6a; color: #a5d6a7; }
+.quiz-opt.wrong   { background: rgba(239,83,80,.25);  border-color: #ef5350; color: #ef9a9a; }
+.quiz-fb { margin-top: 12px; font-size: 0.88rem; min-height: 24px; line-height: 1.5; }
+.quiz-next {
+  margin-top: 14px; padding: 8px 22px; border-radius: 20px;
+  background: linear-gradient(135deg, #ff6b35, #ff4500); border: none;
+  color: #fff; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 0.9rem;
+  display: none;
+}
+.quiz-score { font-size: 1.3rem; font-weight: 800; color: var(--gold); text-align: center; padding: 20px; }
+
+/* ───── PROGRESS BAR ───── */
+.prog-bar-wrap { background: rgba(255,255,255,0.1); border-radius: 10px; height: 8px; overflow: hidden; margin-top: 6px; }
+.prog-bar { height: 100%; border-radius: 10px; transition: width .8s ease; }
+
+/* ───── LIFE EXAMPLES ───── */
+.ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 16px; }
+.ex-item {
+  background: var(--card-bg); border: 1px solid var(--card-border);
+  border-radius: 16px; padding: 16px 12px; text-align: center;
+  transition: transform .25s, box-shadow .25s; cursor: default;
+}
+.ex-item:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(255,100,0,.2); }
+.ex-item .em { font-size: 2rem; margin-bottom: 8px; display: block; }
+.ex-item p  { font-size: 0.78rem; color: rgba(255,255,255,0.65); line-height: 1.4; }
+.ex-item strong { font-size: 0.88rem; color: #fff; display: block; margin-bottom: 4px; }
+
+/* ───── FOOTER ───── */
+footer {
+  text-align: center; padding: 30px; font-size: 0.8rem;
+  color: rgba(255,255,255,0.3); border-top: 1px solid rgba(255,255,255,0.07);
+  margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="fire-bar"></div>
+  <h1>🔥 熱的作用與傳播</h1>
+  <p class="subtitle">互動視覺學習儀表板 · 國小自然科</p>
+</header>
+
+<!-- NAV TABS -->
+<div class="nav-tabs">
+  <button class="nav-tab active" onclick="showSection('vol')">📏 熱脹冷縮</button>
+  <button class="nav-tab" onclick="showSection('prop')">🌡️ 熱的傳播</button>
+  <button class="nav-tab" onclick="showSection('keep')">🧣 保溫與散熱</button>
+  <button class="nav-tab" onclick="showSection('life')">🌍 生活應用</button>
+  <button class="nav-tab" onclick="showSection('quiz')">📝 小測驗</button>
+</div>
+
+<!-- ══════════════════════════════════════
+     SECTION 1 — 熱脹冷縮
+══════════════════════════════════════ -->
+<section id="vol" class="section active">
+  <div class="section-title"><span class="icon">📏</span>熱脹冷縮——溫度改變對體積的影響</div>
+  <p class="section-desc">物質受熱時，粒子振動加劇、彼此距離增大，體積膨脹；冷卻時體積縮小。<br>
+  氣體 ＞ 液體 ＞ 固體　（熱脹冷縮的程度依序遞減）</p>
+
+  <!-- Particle canvas -->
+  <div class="cards cards-2">
+    <div class="card">
+      <h3>🔬 粒子模擬</h3>
+      <canvas id="particleCanvas" height="200"></canvas>
+      <div class="slider-wrap">
+        <label>溫度</label>
+        <input type="range" id="tempSlider" min="0" max="100" value="30" oninput="updateParticles(this.value)">
+        <span class="val-badge" id="tempVal">30°C</span>
+      </div>
+      <div class="pill-row">
+        <span class="pill pill-cool">低溫：粒子靠近、振動慢</span>
+        <span class="pill pill-fire">高溫：粒子遠離、振動快</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📊 三態體積比較</h3>
+      <canvas id="stateCanvas" height="200"></canvas>
+      <div class="slider-wrap">
+        <label>溫度</label>
+        <input type="range" id="stateSlider" min="0" max="100" value="30" oninput="updateState(this.value)">
+        <span class="val-badge" id="stateVal">30°C</span>
+      </div>
+      <div class="pill-row">
+        <span class="pill pill-green">固體</span>
+        <span class="pill pill-teal">液體</span>
+        <span class="pill pill-fire">氣體</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards cards-2" style="margin-top:20px;">
+    <!-- 溫度計 -->
+    <div class="card">
+      <h3>🌡️ 溫度計原理</h3>
+      <p style="font-size:.85rem;color:rgba(255,255,255,.55);margin-bottom:14px;">
+        利用液體（酒精或水銀）熱脹冷縮原理，受熱膨脹上升、遇冷收縮下降。
+      </p>
+      <canvas id="thermCanvas" height="220"></canvas>
+      <div class="slider-wrap">
+        <label>設定溫度</label>
+        <input type="range" id="thermSlider" min="-20" max="110" value="25" oninput="updateTherm(this.value)">
+        <span class="val-badge" id="thermVal">25°C</span>
+      </div>
+    </div>
+
+    <!-- 熱脹冷縮實例 -->
+    <div class="card">
+      <h3>💡 生活中的熱脹冷縮</h3>
+      <table class="cmp-table">
+        <thead><tr><th>現象</th><th>說明</th></tr></thead>
+        <tbody>
+          <tr><td>🚂 鐵軌留縫隙</td><td>夏天鐵軌膨脹，預留縫隙防止變形彎曲</td></tr>
+          <tr><td>🌉 橋樑伸縮縫</td><td>橋樑接縫處有伸縮縫，應對溫度變化</td></tr>
+          <tr><td>🪟 玻璃窗框</td><td>裝框稍鬆，冬縮夏脹不致破裂</td></tr>
+          <tr><td>🎈 充氣氣球</td><td>熱天氣球鼓脹，冷天氣球癟縮</td></tr>
+          <tr><td>🥛 熱飲杯蓋</td><td>熱飲膨脹壓力增大，蓋子被頂開</td></tr>
+          <tr><td>💡 燈泡內氣體</td><td>點亮後氣體膨脹，故燈泡耐壓設計</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════
+     SECTION 2 — 熱的傳播
+══════════════════════════════════════ -->
+<section id="prop" class="section">
+  <div class="section-title"><span class="icon">🌡️</span>熱的傳播——三種方式</div>
+  <p class="section-desc">熱可透過三種方式傳播：<strong>傳導</strong>（固體為主）、<strong>對流</strong>（液氣為主）、<strong>輻射</strong>（不需介質）。</p>
+
+  <div class="cards cards-3">
+    <!-- 傳導 -->
+    <div class="card">
+      <h3>🔗 熱傳導 Conduction</h3>
+      <canvas id="conductCanvas" height="180"></canvas>
+      <p style="font-size:.82rem;color:rgba(255,255,255,.6);margin-top:12px;line-height:1.6;">
+        熱從高溫端透過粒子碰撞逐漸傳至低溫端。金屬導熱快，木材、塑膠導熱慢。
+      </p>
+      <div class="pill-row">
+        <span class="pill pill-fire">金屬 ✓</span>
+        <span class="pill pill-cool">木材 ✗</span>
+        <span class="pill pill-cool">塑膠 ✗</span>
+        <span class="pill pill-cool">空氣 ✗</span>
+      </div>
+      <div class="slider-wrap" style="margin-top:12px;">
+        <label>材質導熱率</label>
+        <input type="range" id="conductSlider" min="1" max="10" value="8" oninput="updateConduct(this.value)">
+        <span class="val-badge" id="conductVal">高</span>
+      </div>
+    </div>
+
+    <!-- 對流 -->
+    <div class="card">
+      <h3>🌊 熱對流 Convection</h3>
+      <canvas id="convectCanvas" height="180"></canvas>
+      <p style="font-size:.82rem;color:rgba(255,255,255,.6);margin-top:12px;line-height:1.6;">
+        液體或氣體受熱膨脹上升、冷卻收縮下沉，形成循環流動。暖氣機放低處效果最佳。
+      </p>
+      <div class="pill-row">
+        <span class="pill pill-fire">液體 ✓</span>
+        <span class="pill pill-fire">氣體 ✓</span>
+        <span class="pill pill-cool">固體 ✗</span>
+      </div>
+      <div class="slider-wrap" style="margin-top:12px;">
+        <label>加熱強度</label>
+        <input type="range" id="convectSlider" min="1" max="10" value="5" oninput="updateConvect(this.value)">
+        <span class="val-badge" id="convectVal">中</span>
+      </div>
+    </div>
+
+    <!-- 輻射 -->
+    <div class="card">
+      <h3>☀️ 熱輻射 Radiation</h3>
+      <canvas id="radiatCanvas" height="180"></canvas>
+      <p style="font-size:.82rem;color:rgba(255,255,255,.6);margin-top:12px;line-height:1.6;">
+        以電磁波（紅外線）方式傳播，不需介質。太陽熱能穿越真空到達地球。
+      </p>
+      <div class="pill-row">
+        <span class="pill pill-fire">真空 ✓</span>
+        <span class="pill pill-fire">空氣 ✓</span>
+        <span class="pill pill-fire">液體 ✓</span>
+        <span class="pill pill-fire">固體 ✓</span>
+      </div>
+      <div class="slider-wrap" style="margin-top:12px;">
+        <label>輻射強度</label>
+        <input type="range" id="radiatSlider" min="1" max="10" value="5" oninput="updateRadiat(this.value)">
+        <span class="val-badge" id="radiatVal">中</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 三種傳播比較表 -->
+  <div class="card" style="margin-top:20px;">
+    <h3>📊 三種傳熱方式比較</h3>
+    <table class="cmp-table">
+      <thead>
+        <tr><th>項目</th><th>🔗 熱傳導</th><th>🌊 熱對流</th><th>☀️ 熱輻射</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>需要介質</td><td>需要（固體最佳）</td><td>需要（液、氣體）</td><td>不需要</td></tr>
+        <tr><td>粒子移動</td><td>不移動，只振動傳遞</td><td>粒子實際流動</td><td>以波形式傳播</td></tr>
+        <tr><td>傳播速度</td><td>較慢（依材質）</td><td>較慢（流動速度）</td><td>光速（最快）</td></tr>
+        <tr><td>生活例子</td><td>燒烤鐵棒導熱、炒菜鍋</td><td>水沸騰、暖氣循環</td><td>太陽曬背、烤箱</td></tr>
+        <tr><td>顏色影響</td><td>無影響</td><td>無影響</td><td>深色吸收多、淺色反射多</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════
+     SECTION 3 — 保溫與散熱
+══════════════════════════════════════ -->
+<section id="keep" class="section">
+  <div class="section-title"><span class="icon">🧣</span>保溫與散熱</div>
+  <p class="section-desc">阻隔熱傳播可達到保溫效果；促進熱傳播可加速散熱。顏色、材質、空氣層都是關鍵因素。</p>
+
+  <div class="cards cards-2">
+    <!-- 保溫瓶原理 -->
+    <div class="card">
+      <h3>🍶 保溫瓶原理</h3>
+      <canvas id="thermoBottle" height="240"></canvas>
+      <div class="pill-row" style="margin-top:12px;">
+        <span class="pill pill-cool">真空層：阻隔傳導與對流</span>
+        <span class="pill pill-teal">鏡面層：阻隔輻射（反射）</span>
+      </div>
+      <p style="font-size:.82rem;color:rgba(255,255,255,.55);margin-top:10px;line-height:1.6;">
+        保溫瓶內層為鏡面不鏽鋼，夾層抽成真空，三種傳熱方式均被阻隔，保溫效果極佳。
+      </p>
+    </div>
+
+    <!-- 顏色與吸熱 -->
+    <div class="card">
+      <h3>🎨 顏色與吸熱／散熱</h3>
+      <canvas id="colorCanvas" height="240"></canvas>
+      <div class="slider-wrap">
+        <label>光照時間</label>
+        <input type="range" id="colorSlider" min="0" max="100" value="0" oninput="updateColor(this.value)">
+        <span class="val-badge" id="colorVal">0 分鐘</span>
+      </div>
+      <div class="pill-row">
+        <span class="pill pill-fire">深色：吸熱快、散熱快</span>
+        <span class="pill pill-cool">淺色：吸熱慢、散熱慢</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards cards-3" style="margin-top:20px;">
+    <!-- 保溫材料 -->
+    <div class="card">
+      <h3>🧱 常見隔熱材料</h3>
+      <div id="materialBars"></div>
+    </div>
+
+    <!-- 冷卻散熱比較 -->
+    <div class="card">
+      <h3>❄️ 散熱方式比較</h3>
+      <canvas id="coolCanvas" height="160"></canvas>
+      <p style="font-size:.82rem;color:rgba(255,255,255,.55);margin-top:10px;line-height:1.6;">
+        電風扇吹風→加速對流散熱<br>散熱片金屬→加速傳導散熱<br>淺色外殼→減少輻射吸收
+      </p>
+    </div>
+
+    <!-- 衣物保溫 -->
+    <div class="card">
+      <h3>👕 衣物保溫原理</h3>
+      <canvas id="clothCanvas" height="160"></canvas>
+      <p style="font-size:.82rem;color:rgba(255,255,255,.55);margin-top:10px;line-height:1.6;">
+        厚棉衣內藏大量<strong>靜止空氣</strong>，靜止空氣導熱差，因此達到保溫效果。多層薄衣服效果優於一件厚重外套。
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════
+     SECTION 4 — 生活應用
+══════════════════════════════════════ -->
+<section id="life" class="section">
+  <div class="section-title"><span class="icon">🌍</span>生活中的熱應用</div>
+  <p class="section-desc">熱的知識廣泛應用於日常生活、建築、交通、食物烹調和科技產品中。</p>
+
+  <div class="ex-grid">
+    <div class="ex-item"><span class="em">☀️</span><strong>太陽能板</strong><p>利用輻射吸收太陽熱能轉換電力，深色表面吸熱效率高</p></div>
+    <div class="ex-item"><span class="em">🏠</span><strong>屋頂隔熱</strong><p>鋪設隔熱磚或白色塗料，反射輻射熱，降低室內溫度</p></div>
+    <div class="ex-item"><span class="em">🍳</span><strong>炒菜鍋</strong><p>金屬鍋導熱快，木製鍋柄不導熱，保護手不被燙傷</p></div>
+    <div class="ex-item"><span class="em">❄️</span><strong>冰箱冷藏</strong><p>壓縮機帶走熱量，外殼有厚隔熱層防止外部熱傳入</p></div>
+    <div class="ex-item"><span class="em">🚗</span><strong>汽車散熱器</strong><p>金屬散熱片增大接觸面積，加速引擎熱能散出</p></div>
+    <div class="ex-item"><span class="em">🧣</span><strong>冬天穿毛衣</strong><p>羊毛纖維間的靜止空氣阻隔熱流失，達到保暖效果</p></div>
+    <div class="ex-item"><span class="em">🌊</span><strong>海陸風</strong><p>陸地白天升溫快，空氣上升，海風吹入；夜晚相反</p></div>
+    <div class="ex-item"><span class="em">🏗️</span><strong>橋樑伸縮縫</strong><p>應對熱脹冷縮，防止橋樑因溫差變形受損</p></div>
+    <div class="ex-item"><span class="em">💻</span><strong>電腦散熱</strong><p>銅製熱管導熱、風扇對流、散熱片傳導三管齊下</p></div>
+    <div class="ex-item"><span class="em">🍵</span><strong>保溫杯</strong><p>雙層真空設計阻隔三種熱傳播，保溫達 12 小時以上</p></div>
+    <div class="ex-item"><span class="em">🏊</span><strong>游泳池加熱</strong><p>太陽能集熱管利用輻射加熱水，再由對流均勻分布</p></div>
+    <div class="ex-item"><span class="em">🌡️</span><strong>體溫計</strong><p>水銀（或酒精）熱脹冷縮，毛細管讓讀數清晰可見</p></div>
+  </div>
+
+  <!-- 互動卡片 -->
+  <div class="card" style="margin-top:24px;">
+    <h3>🔍 情境判斷——點擊選出正確的熱傳播方式</h3>
+    <div id="matchGame" style="margin-top:14px;"></div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════
+     SECTION 5 — 小測驗
+══════════════════════════════════════ -->
+<section id="quiz" class="section">
+  <div class="section-title"><span class="icon">📝</span>小測驗——熱的知識大挑戰</div>
+  <p class="section-desc">共 10 題，測試你對熱的作用與傳播的理解程度！</p>
+
+  <div class="cards-2 cards" id="quizArea">
+    <div class="card" id="quizCard">
+      <div id="quizProgress" style="font-size:.8rem;color:rgba(255,255,255,.45);margin-bottom:10px;"></div>
+      <div class="prog-bar-wrap"><div class="prog-bar" id="quizProgBar" style="width:0%;background:linear-gradient(90deg,#ff6b35,#ffd700);"></div></div>
+      <div class="quiz-q" id="quizQ" style="margin-top:16px;"></div>
+      <div class="quiz-opts" id="quizOpts"></div>
+      <div class="quiz-fb" id="quizFb"></div>
+      <button class="quiz-next" id="quizNext" onclick="nextQuestion()">下一題 →</button>
+    </div>
+    <div class="card">
+      <h3>🏆 得分記錄</h3>
+      <div id="scoreboard" style="margin-top:10px;"></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  🔥 熱的作用與傳播 互動視覺儀表板 &nbsp;|&nbsp; 國小自然科教學資源 &nbsp;|&nbsp; 2026
+</footer>
+
+<script>
+// ════════════════════════════════════════
+// 工具函式
+// ════════════════════════════════════════
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  // 重新繪製活躍動畫
+  if (id === 'prop') startAnimations();
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(v, mn, mx) { return Math.max(mn, Math.min(mx, v)); }
+
+// ════════════════════════════════════════
+// 1. 粒子模擬
+// ════════════════════════════════════════
+const pCan = document.getElementById('particleCanvas');
+const pCtx = pCan.getContext('2d');
+let pTemp = 30;
+let particles = [];
+
+function initParticles() {
+  pCan.width = pCan.offsetWidth || 400;
+  pCan.height = 200;
+  particles = [];
+  const cols = 8, rows = 5;
+  const W = pCan.width, H = pCan.height;
+  const padX = 40, padY = 30;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      particles.push({
+        bx: padX + c * (W - 2*padX)/(cols-1),
+        by: padY + r * (H - 2*padY)/(rows-1),
+        x: 0, y: 0, vx: 0, vy: 0,
+        hue: 180 + Math.random()*60
+      });
+    }
+  }
+  particles.forEach(p => { p.x = p.bx; p.y = p.by; });
+}
+
+function updateParticles(t) {
+  pTemp = +t;
+  document.getElementById('tempVal').textContent = t + '°C';
+}
+
+function drawParticles() {
+  const W = pCan.width, H = pCan.height;
+  pCtx.clearRect(0,0,W,H);
+
+  const t01 = pTemp / 100;
+  const spread = lerp(8, 35, t01);
+  const speed  = lerp(0.3, 3, t01);
+  const radius = lerp(10, 7, t01);
+  const hue    = lerp(200, 20, t01);
+
+  // Draw bonds
+  particles.forEach((p, i) => {
+    particles.forEach((q, j) => {
+      if (j <= i) return;
+      const dx = p.x - q.x, dy = p.y - q.y;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < 80) {
+        pCtx.beginPath();
+        pCtx.moveTo(p.x, p.y);
+        pCtx.lineTo(q.x, q.y);
+        pCtx.strokeStyle = `rgba(255,255,255,${0.06 + (1-t01)*0.1})`;
+        pCtx.lineWidth = 1;
+        pCtx.stroke();
+      }
+    });
+  });
+
+  // Move + draw
+  particles.forEach(p => {
+    p.vx += (Math.random()-0.5) * speed * 2;
+    p.vy += (Math.random()-0.5) * speed * 2;
+    p.vx += (p.bx - p.x) * 0.08;
+    p.vy += (p.by - p.y) * 0.08;
+    p.vx *= 0.85; p.vy *= 0.85;
+    const dx = p.x + p.vx - p.bx;
+    const dy = p.y + p.vy - p.by;
+    if (Math.sqrt(dx*dx+dy*dy) > spread) {
+      p.vx *= 0.5; p.vy *= 0.5;
+    }
+    p.x += p.vx; p.y += p.vy;
+
+    const grad = pCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius*1.5);
+    grad.addColorStop(0, `hsla(${hue},90%,65%,0.95)`);
+    grad.addColorStop(1, `hsla(${hue},90%,40%,0)`);
+    pCtx.beginPath();
+    pCtx.arc(p.x, p.y, radius, 0, Math.PI*2);
+    pCtx.fillStyle = grad;
+    pCtx.fill();
+  });
+
+  // Label
+  pCtx.fillStyle = 'rgba(255,255,255,0.5)';
+  pCtx.font = '12px Microsoft JhengHei';
+  pCtx.fillText(pTemp <= 30 ? '低溫：粒子靠近、振動慢' : pTemp <= 70 ? '中溫：粒子適度振動' : '高溫：粒子劇烈振動、遠離', 8, H-8);
+
+  requestAnimationFrame(drawParticles);
+}
+
+// ════════════════════════════════════════
+// 2. 三態體積
+// ════════════════════════════════════════
+const sCan = document.getElementById('stateCanvas');
+const sCtx = sCan.getContext('2d');
+let sTemp = 30;
+
+function updateState(t) {
+  sTemp = +t;
+  document.getElementById('stateVal').textContent = t + '°C';
+}
+
+function drawState() {
+  sCan.width = sCan.offsetWidth || 400;
+  sCan.height = 200;
+  const W = sCan.width, H = sCan.height;
+  sCtx.clearRect(0,0,W,H);
+
+  const t01 = sTemp / 100;
+  const labels = ['固體', '液體', '氣體'];
+  const baseH  = [60,  80,  100];
+  const growth = [0.3, 0.6, 1.0]; // gas expands most
+  const colors = ['#66bb6a','#29b6f6','#ff6b35'];
+  const barW = W / 3 - 20;
+
+  labels.forEach((lb, i) => {
+    const bH = baseH[i] + t01 * growth[i] * 70;
+    const x = i * (W/3) + 10;
+    const y = H - 30 - bH;
+
+    // Shadow
+    sCtx.fillStyle = 'rgba(0,0,0,0.3)';
+    sCtx.fillRect(x+4, y+4, barW, bH);
+
+    // Bar gradient
+    const g = sCtx.createLinearGradient(x, y, x+barW, y+bH);
+    g.addColorStop(0, colors[i]);
+    g.addColorStop(1, colors[i]+'99');
+    sCtx.fillStyle = g;
+    sCtx.beginPath();
+    sCtx.roundRect(x, y, barW, bH, 8);
+    sCtx.fill();
+
+    // Label
+    sCtx.fillStyle = '#fff';
+    sCtx.font = 'bold 13px Microsoft JhengHei';
+    sCtx.textAlign = 'center';
+    sCtx.fillText(lb, x + barW/2, y - 6);
+
+    // Height label
+    sCtx.fillStyle = 'rgba(255,255,255,0.55)';
+    sCtx.font = '11px Microsoft JhengHei';
+    sCtx.fillText(Math.round(bH) + ' px', x + barW/2, H - 12);
+  });
+  sCtx.textAlign = 'left';
+  requestAnimationFrame(drawState);
+}
+
+// ════════════════════════════════════════
+// 3. 溫度計
+// ════════════════════════════════════════
+const thCan = document.getElementById('thermCanvas');
+const thCtx = thCan.getContext('2d');
+let thTemp = 25;
+
+function updateTherm(t) {
+  thTemp = +t;
+  document.getElementById('thermVal').textContent = t + '°C';
+}
+
+function drawTherm() {
+  thCan.width = thCan.offsetWidth || 300;
+  thCan.height = 220;
+  const W = thCan.width, H = thCan.height;
+  thCtx.clearRect(0,0,W,H);
+
+  const cx = W/2, bulbY = H - 30, tubeH = H - 70, tubeW = 16;
+  const tubeTY = 20;
+  const range = 130, minT = -20;
+  const fillH = Math.max(0, Math.min(tubeH - tubeTY - 10, ((thTemp - minT) / range) * (tubeH - tubeTY - 10)));
+  const fillY = bulbY - fillH;
+  const color = thTemp < 0 ? '#29b6f6' : thTemp < 37 ? '#ff9800' : '#f44336';
+
+  // Tube outline
+  thCtx.strokeStyle = 'rgba(255,255,255,0.25)';
+  thCtx.lineWidth = 2;
+  thCtx.beginPath();
+  thCtx.roundRect(cx - tubeW/2, tubeTY, tubeW, tubeH - tubeTY, tubeW/2);
+  thCtx.stroke();
+  thCtx.fillStyle = 'rgba(255,255,255,0.05)';
+  thCtx.fill();
+
+  // Fill
+  thCtx.fillStyle = color;
+  thCtx.beginPath();
+  thCtx.roundRect(cx - tubeW/2 + 3, fillY, tubeW - 6, fillH, 4);
+  thCtx.fill();
+
+  // Bulb
+  const br = 18;
+  thCtx.beginPath();
+  thCtx.arc(cx, bulbY, br, 0, Math.PI*2);
+  thCtx.fillStyle = color;
+  thCtx.fill();
+  thCtx.strokeStyle = 'rgba(255,255,255,0.2)';
+  thCtx.lineWidth = 2;
+  thCtx.stroke();
+
+  // Tick marks + labels
+  const ticks = [-20,0,20,40,60,80,100];
+  ticks.forEach(tick => {
+    const frac = (tick - minT) / range;
+    const ty = bulbY - frac * (tubeH - tubeTY - 10);
+    thCtx.beginPath();
+    thCtx.moveTo(cx + tubeW/2, ty);
+    thCtx.lineTo(cx + tubeW/2 + 10, ty);
+    thCtx.strokeStyle = 'rgba(255,255,255,0.4)';
+    thCtx.lineWidth = 1.5;
+    thCtx.stroke();
+    thCtx.fillStyle = 'rgba(255,255,255,0.5)';
+    thCtx.font = '10px Segoe UI';
+    thCtx.fillText(tick + '°', cx + tubeW/2 + 13, ty + 4);
+  });
+
+  // Current temp label
+  thCtx.fillStyle = '#fff';
+  thCtx.font = 'bold 18px Microsoft JhengHei';
+  thCtx.textAlign = 'center';
+  thCtx.fillText(thTemp + '°C', cx, 16);
+  thCtx.textAlign = 'left';
+
+  requestAnimationFrame(drawTherm);
+}
+
+// ════════════════════════════════════════
+// 4. 熱傳導動畫
+// ════════════════════════════════════════
+const condCan = document.getElementById('conductCanvas');
+const condCtx = condCan.getContext('2d');
+let conductRate = 8, condTime = 0;
+
+function updateConduct(v) {
+  conductRate = +v;
+  document.getElementById('conductVal').textContent = v >= 8 ? '高' : v >= 5 ? '中' : '低';
+}
+
+function drawConduct() {
+  condCan.width = condCan.offsetWidth || 300;
+  condCan.height = 180;
+  const W = condCan.width, H = condCan.height;
+  condCtx.clearRect(0,0,W,H);
+  condTime += conductRate * 0.003;
+
+  const nodes = 12;
+  const y = H/2, padX = 20;
+  const step = (W - 2*padX) / (nodes - 1);
+
+  // Rod
+  condCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+  condCtx.lineWidth = 14;
+  condCtx.beginPath();
+  condCtx.moveTo(padX, y);
+  condCtx.lineTo(W - padX, y);
+  condCtx.stroke();
+
+  // Heat wave
+  for (let i = 0; i < nodes; i++) {
+    const x = padX + i * step;
+    const wave = Math.sin(condTime - i * 0.5);
+    const heatFrac = clamp((wave + 1) / 2 * (1 - i/(nodes-1)) + 0.1, 0, 1);
+    const hue = lerp(200, 0, heatFrac);
+    const r = lerp(6, 14, heatFrac);
+
+    condCtx.beginPath();
+    condCtx.arc(x, y, r, 0, Math.PI*2);
+    condCtx.fillStyle = `hsl(${hue},90%,60%)`;
+    condCtx.fill();
+  }
+
+  // Labels
+  condCtx.fillStyle = '#ff6b35';
+  condCtx.font = 'bold 12px Microsoft JhengHei';
+  condCtx.textAlign = 'center';
+  condCtx.fillText('🔥 高溫端', padX + 20, H - 15);
+  condCtx.fillStyle = '#4fc3f7';
+  condCtx.fillText('❄️ 低溫端', W - padX - 20, H - 15);
+  condCtx.textAlign = 'left';
+
+  requestAnimationFrame(drawConduct);
+}
+
+// ════════════════════════════════════════
+// 5. 熱對流動畫
+// ════════════════════════════════════════
+const convCan = document.getElementById('convectCanvas');
+const convCtx = convCan.getContext('2d');
+let convRate = 5, convTime = 0;
+let convParticles = [];
+
+function updateConvect(v) {
+  convRate = +v;
+  document.getElementById('convectVal').textContent = v >= 8 ? '強' : v >= 5 ? '中' : '弱';
+}
+
+function initConvParticles() {
+  convParticles = [];
+  for (let i = 0; i < 20; i++) {
+    convParticles.push({
+      x: Math.random() * 200 + 50,
+      y: Math.random() * 120 + 20,
+      phase: Math.random() * Math.PI * 2,
+      side: Math.random() < 0.5 ? 1 : -1
+    });
+  }
+}
+
+function drawConvect() {
+  convCan.width = convCan.offsetWidth || 300;
+  convCan.height = 180;
+  const W = convCan.width, H = convCan.height;
+  convCtx.clearRect(0,0,W,H);
+  convTime += convRate * 0.005;
+
+  // Container
+  convCtx.strokeStyle = 'rgba(255,255,255,0.15)';
+  convCtx.lineWidth = 2;
+  convCtx.strokeRect(20, 10, W-40, H-40);
+
+  // Flame at bottom
+  const flameX = W/2;
+  for (let f = 0; f < 5; f++) {
+    const fh = 15 + Math.sin(convTime*3 + f) * 5;
+    convCtx.beginPath();
+    convCtx.ellipse(flameX + (f-2)*10, H-30, 5, fh/2, 0, 0, Math.PI*2);
+    convCtx.fillStyle = `hsla(${f*10},90%,60%,0.7)`;
+    convCtx.fill();
+  }
+
+  // Convection arrows
+  const arrowCount = 4;
+  for (let a = 0; a < arrowCount; a++) {
+    const t = (convTime + a * 0.5) % 1;
+    // Left: up then right then down
+    const cx = a < 2 ? W/2 - 60 : W/2 + 60;
+    const side = a < 2 ? -1 : 1;
+    const px = cx + Math.sin(t * Math.PI * 2) * 40 * side;
+    const py = lerp(H-45, 25, Math.sin(t * Math.PI));
+    const hue = lerp(0, 200, t);
+    convCtx.beginPath();
+    convCtx.arc(px, py, 5, 0, Math.PI*2);
+    convCtx.fillStyle = `hsl(${hue},90%,65%)`;
+    convCtx.fill();
+  }
+
+  // Labels
+  convCtx.fillStyle = '#ff6b35';
+  convCtx.font = '11px Microsoft JhengHei';
+  convCtx.textAlign = 'center';
+  convCtx.fillText('🔥 加熱', W/2, H-5);
+  convCtx.fillStyle = '#4fc3f7';
+  convCtx.fillText('↑ 熱流上升', W/2 - 50, 20);
+  convCtx.fillText('↓ 冷流下沉', W/2 + 50, 20);
+  convCtx.textAlign = 'left';
+
+  requestAnimationFrame(drawConvect);
+}
+
+// ════════════════════════════════════════
+// 6. 熱輻射動畫
+// ════════════════════════════════════════
+const radCan = document.getElementById('radiatCanvas');
+const radCtx = radCan.getContext('2d');
+let radRate = 5, radTime = 0;
+
+function updateRadiat(v) {
+  radRate = +v;
+  document.getElementById('radiatVal').textContent = v >= 8 ? '強' : v >= 5 ? '中' : '弱';
+}
+
+function drawRadiat() {
+  radCan.width = radCan.offsetWidth || 300;
+  radCan.height = 180;
+  const W = radCan.width, H = radCan.height;
+  radCtx.clearRect(0,0,W,H);
+  radTime += radRate * 0.004;
+
+  const cx = W * 0.25, cy = H/2;
+  // Sun
+  radCtx.beginPath();
+  radCtx.arc(cx, cy, 22, 0, Math.PI*2);
+  const sg = radCtx.createRadialGradient(cx,cy,0,cx,cy,22);
+  sg.addColorStop(0,'#fff9c4'); sg.addColorStop(1,'#ff9800');
+  radCtx.fillStyle = sg;
+  radCtx.fill();
+
+  // Rays
+  const numRays = 8;
+  for (let i = 0; i < numRays; i++) {
+    const angle = (i / numRays) * Math.PI * 2;
+    const t = (radTime * 0.5 + i * 0.05) % 1;
+    const maxR = W * 0.65;
+    const r = 26 + t * maxR;
+    const alpha = Math.sin(t * Math.PI) * 0.7;
+    const rx = cx + Math.cos(angle) * r;
+    const ry = cy + Math.sin(angle) * r;
+    radCtx.beginPath();
+    radCtx.arc(rx, ry, lerp(4, 1, t), 0, Math.PI*2);
+    radCtx.fillStyle = `rgba(255,${150+Math.floor(t*100)},50,${alpha})`;
+    radCtx.fill();
+  }
+
+  // Target object
+  const tx = W * 0.75, tSize = 36;
+  radCtx.fillStyle = '#1a1a2e';
+  radCtx.strokeStyle = '#ab47bc';
+  radCtx.lineWidth = 2;
+  radCtx.beginPath();
+  radCtx.roundRect(tx - tSize/2, cy - tSize/2, tSize, tSize, 6);
+  radCtx.fill(); radCtx.stroke();
+
+  // Temperature indicator on target
+  const heat = Math.sin(radTime) * 0.5 + 0.5;
+  radCtx.fillStyle = `hsl(${lerp(200,0,heat)},90%,65%)`;
+  radCtx.font = 'bold 14px Segoe UI';
+  radCtx.textAlign = 'center';
+  radCtx.fillText(Math.round(lerp(20, 80, heat)) + '°', tx, cy+5);
+  radCtx.font = '10px Microsoft JhengHei';
+  radCtx.fillStyle = 'rgba(255,255,255,0.4)';
+  radCtx.fillText('☀️ 太陽', cx, cy + 32);
+  radCtx.fillText('📦 物體', tx, cy + 32);
+  radCtx.textAlign = 'left';
+
+  requestAnimationFrame(drawRadiat);
+}
+
+// ════════════════════════════════════════
+// 7. 保溫瓶原理
+// ════════════════════════════════════════
+const tbCan = document.getElementById('thermoBottle');
+const tbCtx = tbCan.getContext('2d');
+let tbTime = 0;
+
+function drawThermoBottle() {
+  tbCan.width = tbCan.offsetWidth || 280;
+  tbCan.height = 240;
+  const W = tbCan.width, H = tbCan.height;
+  tbCtx.clearRect(0,0,W,H);
+  tbTime += 0.02;
+
+  const cx = W/2;
+  const bW = 60, bH = 160, bTop = 40;
+
+  // Outer shell
+  tbCtx.fillStyle = '#b0bec5';
+  tbCtx.beginPath();
+  tbCtx.roundRect(cx-bW/2-8, bTop-8, bW+16, bH+16, 14);
+  tbCtx.fill();
+
+  // Vacuum layer label (animated)
+  const vacAlpha = 0.4 + Math.sin(tbTime)*0.2;
+  tbCtx.strokeStyle = `rgba(100,200,255,${vacAlpha})`;
+  tbCtx.setLineDash([4,4]);
+  tbCtx.lineWidth = 1;
+  tbCtx.strokeRect(cx-bW/2-4, bTop-4, bW+8, bH+8);
+  tbCtx.setLineDash([]);
+
+  // Inner mirror wall (gold tint)
+  tbCtx.fillStyle = '#ffe082';
+  tbCtx.beginPath();
+  tbCtx.roundRect(cx-bW/2, bTop, bW, bH, 8);
+  tbCtx.fill();
+
+  // Hot liquid inside
+  const liquidH = bH * 0.7;
+  const hg = tbCtx.createLinearGradient(cx-bW/2+4, bTop+bH-liquidH, cx+bW/2-4, bTop+bH);
+  hg.addColorStop(0,'#ff8f00'); hg.addColorStop(1,'#bf360c');
+  tbCtx.fillStyle = hg;
+  tbCtx.beginPath();
+  tbCtx.roundRect(cx-bW/2+4, bTop+bH-liquidH, bW-8, liquidH, [0,0,6,6]);
+  tbCtx.fill();
+
+  // Steam bubbles
+  for (let i = 0; i < 3; i++) {
+    const bx = cx - 10 + i * 10;
+    const by = bTop + bH - liquidH - 10 - ((tbTime * 40 + i * 25) % 50);
+    const ba = by < bTop + bH - liquidH ? 0 : 0.6;
+    tbCtx.beginPath();
+    tbCtx.arc(bx, by, 3, 0, Math.PI*2);
+    tbCtx.fillStyle = `rgba(255,200,100,${ba})`;
+    tbCtx.fill();
+  }
+
+  // Labels
+  tbCtx.font = '11px Microsoft JhengHei';
+  tbCtx.fillStyle = '#81d4fa';
+  tbCtx.textAlign = 'right';
+  tbCtx.fillText('← 真空層', cx-bW/2-10, bTop + 30);
+  tbCtx.fillStyle = '#ffd54f';
+  tbCtx.fillText('← 鏡面內壁', cx-bW/2-10, bTop + 55);
+  tbCtx.fillStyle = '#ff8f00';
+  tbCtx.fillText('← 熱飲', cx-bW/2-10, bTop + bH - 30);
+  tbCtx.textAlign = 'left';
+
+  // Cap
+  tbCtx.fillStyle = '#78909c';
+  tbCtx.beginPath();
+  tbCtx.roundRect(cx-18, bTop-22, 36, 26, 8);
+  tbCtx.fill();
+
+  requestAnimationFrame(drawThermoBottle);
+}
+
+// ════════════════════════════════════════
+// 8. 顏色吸熱
+// ════════════════════════════════════════
+const colCan = document.getElementById('colorCanvas');
+const colCtx = colCan.getContext('2d');
+let colTime = 0;
+
+function updateColor(v) {
+  colTime = +v;
+  document.getElementById('colorVal').textContent = v + ' 分鐘';
+}
+
+function drawColor() {
+  colCan.width = colCan.offsetWidth || 280;
+  colCan.height = 240;
+  const W = colCan.width, H = colCan.height;
+  colCtx.clearRect(0,0,W,H);
+
+  // Sun icon
+  colCtx.fillStyle = '#ffd700';
+  colCtx.font = '30px serif';
+  colCtx.textAlign = 'center';
+  colCtx.fillText('☀️', W/2, 30);
+  colCtx.textAlign = 'left';
+
+  // Two cups
+  const cups = [
+    { x: W*0.22, label:'黑色杯', color:'#212121', tempGain: 2.5 },
+    { x: W*0.68, label:'白色杯', color:'#f5f5f5', tempGain: 1.0 },
+  ];
+
+  cups.forEach(cup => {
+    const cW = 55, cH = 90;
+    const cx2 = cup.x;
+    const tempRise = cup.tempGain * colTime / 10;
+    const temp = (20 + tempRise).toFixed(1);
+    const hotness = clamp(tempRise / 30, 0, 1);
+
+    // Cup body
+    colCtx.fillStyle = cup.color;
+    colCtx.beginPath();
+    colCtx.moveTo(cx2 - cW/2, 50);
+    colCtx.lineTo(cx2 + cW/2, 50);
+    colCtx.lineTo(cx2 + cW/2 - 5, 50 + cH);
+    colCtx.lineTo(cx2 - cW/2 + 5, 50 + cH);
+    colCtx.closePath();
+    colCtx.fill();
+    colCtx.strokeStyle = 'rgba(255,255,255,0.3)';
+    colCtx.lineWidth = 1;
+    colCtx.stroke();
+
+    // Heat glow
+    if (hotness > 0) {
+      colCtx.fillStyle = `rgba(255,100,0,${hotness*0.3})`;
+      colCtx.beginPath();
+      colCtx.ellipse(cx2, 50 + cH/2, cW/2+10, cH/2+10, 0, 0, Math.PI*2);
+      colCtx.fill();
+    }
+
+    // Temp label
+    colCtx.fillStyle = cup.color === '#212121' ? '#fff' : '#333';
+    colCtx.font = 'bold 13px Segoe UI';
+    colCtx.textAlign = 'center';
+    colCtx.fillText(temp + '°C', cx2, 50 + cH/2 + 6);
+    colCtx.fillStyle = 'rgba(255,255,255,0.7)';
+    colCtx.font = '11px Microsoft JhengHei';
+    colCtx.fillText(cup.label, cx2, 50 + cH + 18);
+    colCtx.textAlign = 'left';
+  });
+
+  requestAnimationFrame(drawColor);
+}
+
+// ════════════════════════════════════════
+// 9. 隔熱材料進度條
+// ════════════════════════════════════════
+function buildMaterialBars() {
+  const materials = [
+    { name:'真空（保溫瓶）', rate: 98, color:'#4fc3f7' },
+    { name:'聚苯乙烯（保麗龍）', rate: 90, color:'#81c784' },
+    { name:'羊毛 / 棉花', rate: 82, color:'#ffb74d' },
+    { name:'靜止空氣層', rate: 78, color:'#ce93d8' },
+    { name:'木材 / 橡膠', rate: 65, color:'#a5d6a7' },
+    { name:'玻璃', rate: 30, color:'#80deea' },
+    { name:'水', rate: 20, color:'#4fc3f7' },
+    { name:'鋁', rate: 5,  color:'#ef9a9a' },
+    { name:'銅', rate: 2,  color:'#ffcc80' },
+  ];
+  const el = document.getElementById('materialBars');
+  el.innerHTML = materials.map(m => `
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:4px;">
+        <span>${m.name}</span>
+        <span style="color:${m.color};font-weight:700;">${m.rate}%</span>
+      </div>
+      <div class="prog-bar-wrap">
+        <div class="prog-bar" style="width:0%;background:${m.color};transition:width 1s ease;" data-w="${m.rate}%"></div>
+      </div>
+    </div>
+  `).join('');
+
+  setTimeout(() => {
+    el.querySelectorAll('.prog-bar').forEach(b => {
+      b.style.width = b.dataset.w;
+    });
+  }, 300);
+}
+
+// ════════════════════════════════════════
+// 10. 散熱畫面
+// ════════════════════════════════════════
+const coolCan = document.getElementById('coolCanvas');
+const coolCtx = coolCan.getContext('2d');
+let coolTime = 0;
+
+function drawCool() {
+  coolCan.width = coolCan.offsetWidth || 280;
+  coolCan.height = 160;
+  const W = coolCan.width, H = coolCan.height;
+  coolCtx.clearRect(0,0,W,H);
+  coolTime += 0.04;
+
+  // CPU chip
+  const chipX = W*0.25, chipY = H/2 - 10, chipS = 40;
+  coolCtx.fillStyle = '#37474f';
+  coolCtx.fillRect(chipX - chipS/2, chipY - chipS/2, chipS, chipS);
+  coolCtx.strokeStyle = '#78909c';
+  coolCtx.lineWidth = 2;
+  coolCtx.strokeRect(chipX - chipS/2, chipY - chipS/2, chipS, chipS);
+
+  // Heat indicator
+  const hue = 0 + Math.sin(coolTime)*20;
+  coolCtx.fillStyle = `hsl(${hue},90%,60%)`;
+  coolCtx.font = 'bold 12px Segoe UI';
+  coolCtx.textAlign = 'center';
+  coolCtx.fillText('🔥', chipX, chipY + 5);
+  coolCtx.fillStyle = 'rgba(255,255,255,0.5)';
+  coolCtx.font = '10px Microsoft JhengHei';
+  coolCtx.fillText('CPU', chipX, chipY + chipS/2 + 14);
+
+  // Heat fins
+  const finsX = W*0.55;
+  for (let f = 0; f < 5; f++) {
+    const fy = chipY - 20 + f*12;
+    coolCtx.strokeStyle = '#90a4ae';
+    coolCtx.lineWidth = 3;
+    coolCtx.beginPath();
+    coolCtx.moveTo(finsX, fy);
+    coolCtx.lineTo(finsX + 40, fy);
+    coolCtx.stroke();
+  }
+  coolCtx.fillStyle = 'rgba(255,255,255,0.4)';
+  coolCtx.font = '10px Microsoft JhengHei';
+  coolCtx.fillText('散熱片', finsX + 20, chipY + chipS/2 + 14);
+
+  // Fan wind arrows
+  const fanX = W*0.82;
+  for (let i = 0; i < 4; i++) {
+    const ay = chipY - 15 + i*14;
+    const aOff = Math.sin(coolTime * 4 + i) * 4;
+    coolCtx.beginPath();
+    coolCtx.moveTo(fanX + aOff, ay);
+    coolCtx.lineTo(fanX - 20 + aOff, ay);
+    coolCtx.strokeStyle = `rgba(79,195,247,0.6)`;
+    coolCtx.lineWidth = 2;
+    coolCtx.stroke();
+    coolCtx.fillStyle = '#4fc3f7';
+    coolCtx.fillText('→', fanX - 26 + aOff, ay + 4);
+  }
+  coolCtx.fillStyle = 'rgba(255,255,255,0.4)';
+  coolCtx.font = '10px Microsoft JhengHei';
+  coolCtx.fillText('風扇', fanX - 10, chipY + chipS/2 + 14);
+  coolCtx.textAlign = 'left';
+
+  requestAnimationFrame(drawCool);
+}
+
+// ════════════════════════════════════════
+// 11. 衣物保溫
+// ════════════════════════════════════════
+const clCan = document.getElementById('clothCanvas');
+const clCtx = clCan.getContext('2d');
+let clTime = 0;
+
+function drawCloth() {
+  clCan.width = clCan.offsetWidth || 280;
+  clCan.height = 160;
+  const W = clCan.width, H = clCan.height;
+  clCtx.clearRect(0,0,W,H);
+  clTime += 0.02;
+
+  // Body heat source
+  const bx = W/2, by = H/2;
+  clCtx.beginPath();
+  clCtx.arc(bx, by, 20, 0, Math.PI*2);
+  clCtx.fillStyle = '#ff7043';
+  clCtx.fill();
+  clCtx.fillStyle = '#fff';
+  clCtx.font = '14px serif';
+  clCtx.textAlign = 'center';
+  clCtx.fillText('🧍', bx, by+5);
+
+  // Air pockets (small circles = trapped air)
+  for (let i = 0; i < 20; i++) {
+    const angle = (i / 20) * Math.PI * 2 + clTime * 0.1;
+    const r = 40 + Math.sin(i * 2) * 8;
+    const ax = bx + Math.cos(angle) * r;
+    const ay = by + Math.sin(angle) * r;
+    clCtx.beginPath();
+    clCtx.arc(ax, ay, 4 + Math.sin(clTime + i) * 1.5, 0, Math.PI*2);
+    clCtx.fillStyle = 'rgba(200,230,255,0.3)';
+    clCtx.fill();
+    clCtx.strokeStyle = 'rgba(200,230,255,0.2)';
+    clCtx.lineWidth = 1;
+    clCtx.stroke();
+  }
+
+  // Outer coat
+  clCtx.beginPath();
+  clCtx.arc(bx, by, 65, 0, Math.PI*2);
+  clCtx.strokeStyle = 'rgba(255,200,100,0.4)';
+  clCtx.lineWidth = 10;
+  clCtx.stroke();
+
+  clCtx.fillStyle = 'rgba(255,255,255,0.5)';
+  clCtx.font = '10px Microsoft JhengHei';
+  clCtx.fillText('靜止空氣（保溫）', bx, by + 85);
+  clCtx.textAlign = 'left';
+
+  requestAnimationFrame(drawCloth);
+}
+
+// ════════════════════════════════════════
+// 12. 情境配對遊戲
+// ════════════════════════════════════════
+const matchItems = [
+  { q:'烤箱烤麵包：熱從加熱管傳到麵包，中間是空氣', a:'熱輻射', opts:['熱傳導','熱對流','熱輻射'] },
+  { q:'用鐵棒攪拌熱湯，鐵棒另一端變燙', a:'熱傳導', opts:['熱傳導','熱對流','熱輻射'] },
+  { q:'水壺底部的水受熱後，熱水上升、冷水下沉', a:'熱對流', opts:['熱傳導','熱對流','熱輻射'] },
+  { q:'站在太陽下感覺臉部變熱', a:'熱輻射', opts:['熱傳導','熱對流','熱輻射'] },
+  { q:'冬天暖氣機讓整個房間變暖', a:'熱對流', opts:['熱傳導','熱對流','熱輻射'] },
+];
+let matchAnswered = new Set();
+
+function buildMatchGame() {
+  const el = document.getElementById('matchGame');
+  el.innerHTML = matchItems.map((item, i) => `
+    <div style="margin-bottom:14px;padding:12px;background:rgba(255,255,255,0.04);border-radius:12px;">
+      <p style="font-size:.88rem;margin-bottom:10px;line-height:1.5;">${i+1}. ${item.q}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${item.opts.map(opt => `
+          <button onclick="checkMatch(${i}, '${opt}', this)"
+            style="padding:6px 14px;border-radius:20px;border:1px solid rgba(255,255,255,0.2);
+            background:rgba(255,255,255,0.06);color:#eee;cursor:pointer;font-family:inherit;font-size:.82rem;">
+            ${opt}
+          </button>
+        `).join('')}
+      </div>
+      <div id="matchFb${i}" style="font-size:.82rem;margin-top:6px;min-height:18px;"></div>
+    </div>
+  `).join('');
+}
+
+function checkMatch(idx, chosen, btn) {
+  if (matchAnswered.has(idx)) return;
+  matchAnswered.add(idx);
+  const item = matchItems[idx];
+  const fb = document.getElementById('matchFb' + idx);
+  const correct = chosen === item.a;
+  btn.style.background = correct ? 'rgba(102,187,106,0.3)' : 'rgba(239,83,80,0.3)';
+  btn.style.borderColor = correct ? '#66bb6a' : '#ef5350';
+  fb.textContent = correct ? '✅ 正確！' : `❌ 答案是「${item.a}」`;
+  fb.style.color = correct ? '#a5d6a7' : '#ef9a9a';
+}
+
+// ════════════════════════════════════════
+// 13. 小測驗
+// ════════════════════════════════════════
+const quizData = [
+  { q:'物體受熱後，體積會怎麼變化？', opts:['縮小','不變','膨脹','先縮小後膨脹'], a:2, fb:'受熱後粒子振動加劇，彼此距離增大，體積膨脹，稱為「熱脹冷縮」。' },
+  { q:'下列哪種物質受熱脹冷縮的程度最大？', opts:['固體','液體','氣體','金屬'], a:2, fb:'氣體分子間距離最大，受溫度影響最大，熱脹冷縮程度 氣體＞液體＞固體。' },
+  { q:'熱從燒烤鐵棒的一端傳到另一端，這是哪種傳熱方式？', opts:['熱對流','熱輻射','熱傳導','三種都是'], a:2, fb:'固體中熱的傳播靠粒子振動依序傳遞，稱為「熱傳導」。' },
+  { q:'水沸騰時，底部熱水上升、表面冷水下沉，這是？', opts:['熱傳導','熱對流','熱輻射','蒸發散熱'], a:1, fb:'液體（或氣體）因溫度不同造成密度差異，產生流動傳熱，稱為「熱對流」。' },
+  { q:'太陽的熱能可以穿越太空傳到地球，靠的是哪種方式？', opts:['熱傳導','熱對流','熱輻射','超導體'], a:2, fb:'熱輻射以電磁波（紅外線）形式傳播，不需任何介質，可穿越真空。' },
+  { q:'保溫瓶能保溫是因為夾層？', opts:['充滿熱水','真空，無法傳熱','充滿棉花','充滿冷水'], a:1, fb:'保溫瓶夾層抽成真空，消除傳導與對流；內壁為鏡面，阻隔輻射。' },
+  { q:'下列哪種顏色的物體吸熱最快？', opts:['白色','黃色','淺藍色','黑色'], a:3, fb:'深色（黑色）表面吸收輻射的能力最強，吸熱最快；淺色反射能力強，吸熱較慢。' },
+  { q:'鐵軌之間留有縫隙，主要是為了？', opts:['方便安裝','防止雨天滑倒','預留熱脹冷縮空間','節省材料'], a:2, fb:'夏天氣溫高，鐵軌因熱脹冷縮膨脹，需預留縫隙防止彎曲變形。' },
+  { q:'冬天穿毛衣保暖，主要利用哪個原理？', opts:['棉毛纖維導熱慢','棉毛纖維可反射輻射','纖維間的靜止空氣阻隔散熱','人體散發電磁波'], a:2, fb:'毛衣纖維間存有靜止空氣，靜止空氣是不良導體，可阻隔熱散出，達到保溫效果。' },
+  { q:'電腦散熱片做成許多薄片狀，目的是？', opts:['節省材料','增大散熱面積，加快散熱','讓電腦外觀更漂亮','減少重量'], a:1, fb:'增大與空氣的接觸面積，加快熱傳導和對流，使散熱效率提高。' },
+];
+
+let qIdx = 0, score = 0, answered = false;
+const scoreHistory = [];
+
+function initQuiz() {
+  qIdx = 0; score = 0; answered = false;
+  document.getElementById('scoreboard').innerHTML = '<p style="color:rgba(255,255,255,0.4);font-size:.85rem;">答完題目後，得分將顯示於此。</p>';
+  renderQuestion();
+}
+
+function renderQuestion() {
+  if (qIdx >= quizData.length) {
+    showScore(); return;
+  }
+  const q = quizData[qIdx];
+  answered = false;
+  const prog = `第 ${qIdx+1} / ${quizData.length} 題`;
+  document.getElementById('quizProgress').textContent = prog;
+  document.getElementById('quizProgBar').style.width = (qIdx / quizData.length * 100) + '%';
+  document.getElementById('quizQ').textContent = q.q;
+  document.getElementById('quizFb').textContent = '';
+  document.getElementById('quizNext').style.display = 'none';
+  document.getElementById('quizOpts').innerHTML = q.opts.map((opt, i) => `
+    <button class="quiz-opt" onclick="checkAnswer(${i}, this)">${opt}</button>
+  `).join('');
+}
+
+function checkAnswer(i, btn) {
+  if (answered) return;
+  answered = true;
+  const q = quizData[qIdx];
+  const opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach((b, idx) => {
+    b.disabled = true;
+    if (idx === q.a) b.classList.add('correct');
+  });
+  if (i === q.a) {
+    score++;
+    btn.classList.add('correct');
+    document.getElementById('quizFb').innerHTML = `<span style="color:#a5d6a7;">✅ 答對了！</span> ${q.fb}`;
+  } else {
+    btn.classList.add('wrong');
+    document.getElementById('quizFb').innerHTML = `<span style="color:#ef9a9a;">❌ 答錯了。</span> ${q.fb}`;
+  }
+  document.getElementById('quizNext').style.display = qIdx < quizData.length - 1 ? 'block' : 'none';
+  if (qIdx === quizData.length - 1) {
+    setTimeout(showScore, 1200);
+  }
+}
+
+function nextQuestion() {
+  qIdx++;
+  renderQuestion();
+}
+
+function showScore() {
+  const pct = Math.round(score / quizData.length * 100);
+  const grade = pct >= 90 ? '🏆 優秀！熱學達人！' : pct >= 70 ? '😊 不錯！繼續加油！' : '📚 再複習一下吧！';
+  document.getElementById('quizProgBar').style.width = '100%';
+  document.getElementById('quizProgress').textContent = '完成！';
+  document.getElementById('quizQ').innerHTML = `
+    <div class="quiz-score">
+      <div style="font-size:3rem;">${score >= 9 ? '🏆' : score >= 7 ? '😊' : '📚'}</div>
+      得分：${score} / ${quizData.length}（${pct}%）<br>
+      <span style="font-size:1rem;color:var(--cool);">${grade}</span>
+    </div>
+    <button onclick="initQuiz()" style="display:block;margin:20px auto;padding:10px 30px;border-radius:25px;
+      background:linear-gradient(135deg,#ff6b35,#ff4500);border:none;color:#fff;font-weight:700;
+      font-family:inherit;font-size:1rem;cursor:pointer;">🔁 再測一次</button>
+  `;
+  document.getElementById('quizOpts').innerHTML = '';
+  document.getElementById('quizFb').textContent = '';
+  document.getElementById('quizNext').style.display = 'none';
+
+  scoreHistory.unshift({ score, pct, time: new Date().toLocaleTimeString('zh-TW') });
+  document.getElementById('scoreboard').innerHTML = scoreHistory.slice(0,5).map((s, i) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;
+      padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.07);">
+      <span style="color:rgba(255,255,255,0.5);font-size:.8rem;">${s.time}</span>
+      <span style="font-weight:700;color:${s.pct>=70?'#ffd700':'#ef9a9a'};">${s.score}/10 (${s.pct}%)</span>
+    </div>
+  `).join('');
+}
+
+// ════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════
+function startAnimations() {
+  // These will reinitiate naturally via rAF loops — they're always running
+}
+
+window.addEventListener('load', () => {
+  initParticles();
+  drawParticles();
+  drawState();
+  drawTherm();
+  drawConduct();
+  drawConvect();
+  drawRadiat();
+  drawThermoBottle();
+  drawColor();
+  drawCool();
+  drawCloth();
+  buildMaterialBars();
+  buildMatchGame();
+  initQuiz();
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    initParticles();
+  });
+});
+</script>
+</body>
+</html>
