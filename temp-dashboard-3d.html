@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>溫度與物質變化 3D互動儀表板</title>
+<style>
+:root{
+  --bg1:#07111f; --bg2:#10233b; --panel:rgba(255,255,255,.09); --line:rgba(255,255,255,.14);
+  --text:#eef7ff; --muted:#bdd1e7; --accent:#5eead4; --hot:#fb923c; --cold:#60a5fa; --good:#86efac;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{
+  font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--text);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(96,165,250,.22), transparent 28%),
+    radial-gradient(circle at 90% 10%, rgba(251,146,60,.18), transparent 24%),
+    linear-gradient(135deg,var(--bg1),var(--bg2));
+  min-height:100vh;
+}
+.wrap{max-width:1400px;margin:0 auto;padding:18px}
+.hero,.card,.sidebar{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);box-shadow:0 14px 38px rgba(0,0,0,.22)}
+.hero{border-radius:28px;padding:22px 24px}
+h1{margin:0 0 6px;font-size:clamp(28px,4vw,44px)}
+.sub{color:var(--muted);line-height:1.7}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:.92rem}
+.layout{display:grid;grid-template-columns:330px 1fr;gap:18px;margin-top:18px}
+.sidebar{border-radius:24px;padding:18px;height:fit-content;position:sticky;top:12px}
+.control{margin-bottom:18px}
+label{display:block;font-weight:800;margin-bottom:8px}
+.range-row{display:flex;gap:12px;align-items:center}
+input[type=range]{width:100%}
+.badge{min-width:90px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.12);text-align:center;font-weight:900}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{border:none;border-radius:14px;padding:10px 12px;cursor:pointer;font-weight:800;font-size:.95rem;background:linear-gradient(135deg,#67e8f9,#38bdf8);color:#062336}
+button.alt{background:rgba(255,255,255,.09);color:var(--text);border:1px solid rgba(255,255,255,.12)}
+.legend{display:grid;gap:8px}
+.legend div{padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:.92rem}
+.main{display:grid;grid-template-columns:repeat(12,1fr);gap:18px}
+.card{border-radius:24px;padding:18px}
+.span12{grid-column:span 12}.span8{grid-column:span 8}.span6{grid-column:span 6}.span4{grid-column:span 4}
+h2{margin:0 0 12px;font-size:1.15rem}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);padding:14px;border-radius:18px}
+.stat small{display:block;color:var(--muted);margin-bottom:4px}
+.stat strong{font-size:1.25rem}
+.grid2{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+.canvas-box{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:14px}
+canvas{display:block;width:100%;border-radius:18px;background:rgba(2,8,20,.34)}
+.note{margin-top:10px;color:var(--muted);line-height:1.7}
+.bars .row{margin-bottom:12px}
+.bars .label{display:flex;justify-content:space-between;font-size:.92rem;color:var(--muted);margin-bottom:6px}
+.bar{height:12px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
+.bar span{display:block;height:100%;width:30%;border-radius:999px;background:linear-gradient(90deg,#67e8f9,#38bdf8,#fb923c);transition:width .35s}
+.chatbox{display:grid;grid-template-rows:auto 1fr auto;gap:10px;min-height:390px}
+.chat-log{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;overflow:auto;max-height:320px}
+.msg{margin-bottom:10px;padding:10px 12px;border-radius:14px;line-height:1.7}
+.user{background:rgba(56,189,248,.18)}
+.bot{background:rgba(255,255,255,.08)}
+.ask{display:flex;gap:10px}
+.ask input{flex:1;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);color:var(--text);padding:12px 14px;font:inherit}
+.ask input::placeholder{color:#c7d7e7aa}
+.qa-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.quickq{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);cursor:pointer}
+@media(max-width:1100px){.layout{grid-template-columns:1fr}.sidebar{position:static}.span8,.span6,.span4{grid-column:span 12}.grid2{grid-template-columns:1fr}}
+@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}.qa-grid,.btns{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <h1>溫度與物質變化｜3D互動儀表板</h1>
+    <div class="sub">升級版加入 <strong>3D溫度場模擬</strong>、<strong>真粒子分子動畫</strong>、<strong>智慧解釋助教</strong>。拖曳溫度後，可以同步觀察水的三態、粒子活動、能量分布、蒸發／溶解／膨脹趨勢。</div>
+    <div class="chips">
+      <span class="chip">3D溫度場</span>
+      <span class="chip">分子粒子模擬</span>
+      <span class="chip">水的三態變化</span>
+      <span class="chip">AI智慧解說</span>
+      <span class="chip">教學互動版</span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="control">
+        <label for="temp">目前溫度</label>
+        <div class="range-row">
+          <input id="temp" type="range" min="-20" max="130" step="1" value="25">
+          <div class="badge"><span id="tempText">25</span>°C</div>
+        </div>
+      </div>
+
+      <div class="control">
+        <label>快速情境</label>
+        <div class="btns">
+          <button data-t="-10">冰冷低溫</button>
+          <button data-t="0">凝固邊界</button>
+          <button data-t="25">室溫液態</button>
+          <button data-t="60">加熱中</button>
+          <button data-t="100">沸騰</button>
+          <button data-t="120">高溫蒸氣</button>
+        </div>
+      </div>
+
+      <div class="control">
+        <label>教學模式</label>
+        <div class="btns">
+          <button id="randomBtn" class="alt">隨機挑戰</button>
+          <button id="resetBtn" class="alt">重設 25°C</button>
+        </div>
+      </div>
+
+      <div class="control">
+        <label>觀察重點</label>
+        <div class="legend">
+          <div>🧊 低溫：粒子慢、排列緊密、可能凝固</div>
+          <div>💧 中溫：液態流動、粒子可滑動</div>
+          <div>💨 高溫：粒子快、距離拉大、蒸發加快</div>
+          <div>🔥 沸點附近：大量氣泡、快速汽化</div>
+        </div>
+      </div>
+
+      <div class="note">建議課堂流程：先預測 → 拉動溫度 → 看3D場與粒子動畫 → 問智慧助教 → 寫下結論。</div>
+    </aside>
+
+    <main class="main">
+      <section class="card span12">
+        <h2>即時觀察總覽</h2>
+        <div class="stats">
+          <div class="stat"><small>水的狀態</small><strong id="stateText">液態</strong></div>
+          <div class="stat"><small>粒子活動</small><strong id="motionText">中等</strong></div>
+          <div class="stat"><small>主要現象</small><strong id="effectText">流動明顯</strong></div>
+          <div class="stat"><small>生活例子</small><strong id="lifeText">常溫飲水</strong></div>
+        </div>
+      </section>
+
+      <section class="card span8">
+        <h2>3D溫度場模擬</h2>
+        <div class="grid2">
+          <div class="canvas-box">
+            <canvas id="fieldCanvas" width="720" height="360"></canvas>
+            <div class="note" id="fieldNote">目前為室溫狀態，能量分布較平均，尚未形成明顯蒸氣柱。</div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="waterCanvas" width="520" height="360"></canvas>
+            <div class="note" id="waterNote">室溫下的水多呈液態，可流動並依容器改變形狀。</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card span4">
+        <h2>溫度對物質影響</h2>
+        <div class="bars">
+          <div class="row">
+            <div class="label"><span>蒸發速度</span><span id="evapLabel">中等</span></div>
+            <div class="bar"><span id="evapBar"></span></div>
+          </div>
+          <div class="row">
+            <div class="label"><span>溶解速度</span><span id="dissolveLabel">中等</span></div>
+            <div class="bar"><span id="dissolveBar"></span></div>
+          </div>
+          <div class="row">
+            <div class="label"><span>熱脹傾向</span><span id="expandLabel">較小</span></div>
+            <div class="bar"><span id="expandBar"></span></div>
+          </div>
+        </div>
+        <div class="note" id="matterNote">多數物質受熱會膨脹，遇冷會收縮；高溫通常也會讓溶解與蒸發變快。</div>
+      </section>
+
+      <section class="card span6">
+        <h2>真粒子分子動畫</h2>
+        <div class="canvas-box">
+          <canvas id="moleculeCanvas" width="650" height="360"></canvas>
+          <div class="note" id="moleculeNote">粒子之間仍可互相靠近與滑動，所以顯示為液態的動態分布。</div>
+        </div>
+      </section>
+
+      <section class="card span6">
+        <h2>🤖 AI解釋模式（智慧助教）</h2>
+        <div class="chatbox">
+          <div class="qa-grid">
+            <div class="quickq" data-q="為什麼冰會浮在水上？">為什麼冰會浮在水上？</div>
+            <div class="quickq" data-q="為什麼熱水比較容易讓糖溶解？">為什麼熱水比較容易讓糖溶解？</div>
+            <div class="quickq" data-q="100度的水會發生什麼事？">100度的水會發生什麼事？</div>
+            <div class="quickq" data-q="現在這個溫度下，水的狀態是什麼？">現在這個溫度下，水的狀態是什麼？</div>
+          </div>
+          <div class="chat-log" id="chatLog">
+            <div class="msg bot">你好，我是溫度助教。你可以問我：冰、液態水、蒸氣、蒸發、溶解、熱脹冷縮、現在溫度下的變化等問題。</div>
+          </div>
+          <div class="ask">
+            <input id="chatInput" placeholder="輸入問題，例如：為什麼水加熱後會冒泡？">
+            <button id="sendBtn">送出</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+const tempEl = document.getElementById('temp');
+const tempText = document.getElementById('tempText');
+const stateText = document.getElementById('stateText');
+const motionText = document.getElementById('motionText');
+const effectText = document.getElementById('effectText');
+const lifeText = document.getElementById('lifeText');
+const fieldNote = document.getElementById('fieldNote');
+const waterNote = document.getElementById('waterNote');
+const matterNote = document.getElementById('matterNote');
+const moleculeNote = document.getElementById('moleculeNote');
+const evapBar = document.getElementById('evapBar');
+const dissolveBar = document.getElementById('dissolveBar');
+const expandBar = document.getElementById('expandBar');
+const evapLabel = document.getElementById('evapLabel');
+const dissolveLabel = document.getElementById('dissolveLabel');
+const expandLabel = document.getElementById('expandLabel');
+
+const fieldCanvas = document.getElementById('fieldCanvas');
+const fctx = fieldCanvas.getContext('2d');
+const waterCanvas = document.getElementById('waterCanvas');
+const wctx = waterCanvas.getContext('2d');
+const moleculeCanvas = document.getElementById('moleculeCanvas');
+const mctx = moleculeCanvas.getContext('2d');
+
+let T = 25;
+let tick = 0;
+const molecules = [];
+for(let i=0;i<120;i++){
+  molecules.push({
+    x: 150 + Math.random()*350,
+    y: 90 + Math.random()*180,
+    vx:(Math.random()-.5)*1.5,
+    vy:(Math.random()-.5)*1.5
+  });
+}
+
+function clamp(v,min,max){ return Math.max(min,Math.min(max,v)); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function levelText(v){
+  if(v<25) return '很慢';
+  if(v<50) return '較慢';
+  if(v<75) return '中等';
+  if(v<92) return '較快';
+  return '很快';
+}
+function updateTemp(v){
+  T = +v;
+  tempText.textContent = T;
+  const evap = clamp((T+20)/120*100,5,100);
+  const dissolve = clamp((T+5)/95*100,8,100);
+  const expand = clamp((T+20)/140*100,3,100);
+  evapBar.style.width = evap + '%';
+  dissolveBar.style.width = dissolve + '%';
+  expandBar.style.width = expand + '%';
+  evapLabel.textContent = levelText(evap);
+  dissolveLabel.textContent = levelText(dissolve);
+  expandLabel.textContent = levelText(expand);
+
+  if(T < 0){
+    stateText.textContent='固態（冰）';
+    motionText.textContent='較慢';
+    effectText.textContent='凝固、變硬';
+    lifeText.textContent='冷凍庫製冰';
+    fieldNote.textContent='低溫區域顯著，能量較低，粒子排列較整齊。';
+    waterNote.textContent='低於 0°C 時，水會凝固成冰，形狀較固定，不再自由流動。';
+    matterNote.textContent='低溫時，多數物質收縮；水結冰時體積反而變大，所以冰會浮在水面上。';
+    moleculeNote.textContent='粒子振動小、距離緊密，接近固定位置，只做微小震動。';
+  }else if(T < 100){
+    stateText.textContent='液態';
+    motionText.textContent= T < 40 ? '中等' : '加快';
+    effectText.textContent= T < 40 ? '流動明顯' : '逐漸升溫';
+    lifeText.textContent= T < 40 ? '常溫飲水' : '溫水泡茶';
+    fieldNote.textContent='中溫狀態下，能量分布漸增，底部受熱會開始出現向上的熱流。';
+    waterNote.textContent='此時水仍是液態，但溫度越高，蒸發越快，粒子移動也越劇烈。';
+    matterNote.textContent='多數物質受熱會膨脹；較高水溫常讓糖、鹽等物質更快溶解。';
+    moleculeNote.textContent='粒子仍保持聚集，但能彼此滑動，符合液態分子模型。';
+  }else{
+    stateText.textContent='氣態為主';
+    motionText.textContent='很快';
+    effectText.textContent='沸騰、汽化';
+    lifeText.textContent='燒開水冒蒸氣';
+    fieldNote.textContent='高溫能量集中，形成明顯向上的熱羽流，代表大量熱傳往上方。';
+    waterNote.textContent='約 100°C 左右開始沸騰，液體內部與表面會快速產生大量水蒸氣。';
+    matterNote.textContent='高溫下氣體膨脹更加明顯，蒸發與汽化也會大幅提升。';
+    moleculeNote.textContent='粒子高速運動、彼此距離拉大，逐漸呈現氣態擴散特徵。';
+  }
+}
+tempEl.addEventListener('input', e=>updateTemp(e.target.value));
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tempEl.value=b.dataset.t;updateTemp(b.dataset.t);});
+document.getElementById('randomBtn').onclick=()=>{const v=Math.floor(Math.random()*151)-20;tempEl.value=v;updateTemp(v);}
+document.getElementById('resetBtn').onclick=()=>{tempEl.value=25;updateTemp(25);}
+
+function drawField(){
+  const w=fieldCanvas.width,h=fieldCanvas.height;
+  fctx.clearRect(0,0,w,h);
+  tick += 0.018;
+  const cols=22, rows=12, size=22;
+  const ox=40, oy=60;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const px = ox + c*28 + (r%2?12:0);
+      const py = oy + r*20;
+      const heatBase = clamp((T+20)/150,0,1);
+      const distHeat = 1 - (py-oy)/(rows*20);
+      const plume = Math.max(0, Math.sin(tick*2 + c*0.35 - r*0.28))*0.18*(T>40?1:0.3);
+      const heat = clamp(heatBase*0.55 + distHeat*(T>50?0.55:0.25) + plume,0,1);
+      const hue = lerp(210, 10, heat);
+      const lift = heat*18;
+      const topY = py - lift;
+      fctx.beginPath();
+      fctx.moveTo(px, topY-size*0.4);
+      fctx.lineTo(px+size*0.46, topY-size*0.1);
+      fctx.lineTo(px+size*0.46, topY+size*0.25);
+      fctx.lineTo(px, topY+size*0.55);
+      fctx.lineTo(px-size*0.46, topY+size*0.25);
+      fctx.lineTo(px-size*0.46, topY-size*0.1);
+      fctx.closePath();
+      fctx.fillStyle = `hsla(${hue},90%,${lerp(45,68,heat)}%,0.88)`;
+      fctx.fill();
+      fctx.strokeStyle = 'rgba(255,255,255,.07)';
+      fctx.stroke();
+    }
+  }
+  fctx.fillStyle='rgba(255,255,255,.72)';
+  fctx.font='bold 14px Microsoft JhengHei';
+  fctx.fillText('3D溫度場：顏色越暖、方塊越高，表示該區能量越高', 24, 28);
+  fctx.fillStyle='rgba(255,255,255,.34)';
+  fctx.fillText('冷區', 48, h-18);
+  fctx.fillText('熱區', w-76, h-18);
+}
+
+function drawWater(){
+  const w=waterCanvas.width,h=waterCanvas.height;
+  wctx.clearRect(0,0,w,h);
+  const bg = wctx.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'rgba(255,255,255,.08)');
+  bg.addColorStop(1,'rgba(255,255,255,.02)');
+  wctx.fillStyle = bg;
+  wctx.fillRect(0,0,w,h);
+
+  const gx=w/2-120, gy=60, gw=240, gh=240;
+  wctx.lineWidth=4;
+  wctx.strokeStyle='rgba(255,255,255,.38)';
+  wctx.strokeRect(gx,gy,gw,gh);
+
+  if(T<0){
+    wctx.fillStyle='rgba(191,219,254,.28)';
+    wctx.fillRect(gx+4, gy+gh*0.62, gw-8, gh*0.38);
+    for(let i=0;i<4;i++){
+      const x = gx+50+i*42;
+      const y = gy+150+(i%2)*10;
+      wctx.fillStyle='rgba(255,255,255,.82)';
+      wctx.fillRect(x,y,28,28);
+      wctx.strokeStyle='rgba(191,219,254,.9)';
+      wctx.strokeRect(x,y,28,28);
+    }
+  }else{
+    const fillH = T<100 ? lerp(130,165,T/100) : lerp(120,70,(T-100)/30);
+    const waterY = gy+gh-fillH;
+    const grad = wctx.createLinearGradient(0,waterY,0,gy+gh);
+    grad.addColorStop(0, T<100?'rgba(96,165,250,.85)':'rgba(251,191,36,.8)');
+    grad.addColorStop(1, 'rgba(56,189,248,.94)');
+    wctx.fillStyle = grad;
+    wctx.fillRect(gx+4, waterY, gw-8, fillH);
+    wctx.beginPath();
+    for(let x=gx+4;x<=gx+gw-4;x++){
+      const y = waterY + Math.sin((x*0.04)+tick*3)*(T<100?4:7);
+      x===gx+4 ? wctx.moveTo(x,y) : wctx.lineTo(x,y);
+    }
+    wctx.strokeStyle='rgba(255,255,255,.5)';
+    wctx.stroke();
+
+    if(T>55){
+      for(let i=0;i<6;i++){
+        const bx = gx+40+i*30;
+        const rise = ((tick*50+i*18)%120);
+        const by = gy+gh-25-rise;
+        const rad = T>=100 ? 8 : 4+i%2;
+        wctx.beginPath();
+        wctx.arc(bx, by, rad, 0, Math.PI*2);
+        wctx.fillStyle = `rgba(255,255,255,${T>=100?0.55:0.2})`;
+        wctx.fill();
+      }
+    }
+    if(T>=100){
+      for(let i=0;i<5;i++){
+        const sx = gx+45+i*38;
+        const sy = gy-10-((tick*20+i*8)%28);
+        wctx.beginPath();
+        wctx.ellipse(sx,sy,12,24,0,0,Math.PI*2);
+        wctx.fillStyle='rgba(255,255,255,.22)';
+        wctx.fill();
+      }
+    }
+  }
+  wctx.fillStyle='rgba(255,255,255,.8)';
+  wctx.font='bold 14px Microsoft JhengHei';
+  wctx.fillText(T<0?'冰':'容器中的水', 22, 26);
+}
+
+function drawMolecules(){
+  const w=moleculeCanvas.width,h=moleculeCanvas.height;
+  mctx.clearRect(0,0,w,h);
+  const box = {x:90,y:50,w:470,h:250};
+  mctx.strokeStyle='rgba(255,255,255,.28)';
+  mctx.lineWidth=3;
+  mctx.strokeRect(box.x,box.y,box.w,box.h);
+
+  const tempNorm = clamp((T+20)/150,0,1);
+  const state = T<0?'solid':(T<100?'liquid':'gas');
+  const speed = state==='solid'?0.25+tempNorm*0.35:(state==='liquid'?0.7+tempNorm*1.5:1.8+tempNorm*2.8);
+
+  molecules.forEach((p,i)=>{
+    if(state==='solid'){
+      const col = i%12, row = Math.floor(i/12);
+      const tx = box.x + 24 + col*36;
+      const ty = box.y + 28 + row*24;
+      p.vx += (tx-p.x)*0.06 + (Math.random()-.5)*0.15;
+      p.vy += (ty-p.y)*0.06 + (Math.random()-.5)*0.15;
+    }else if(state==='liquid'){
+      p.vx += (Math.random()-.5)*0.42;
+      p.vy += (Math.random()-.5)*0.42;
+      p.vx += (box.x+box.w/2-p.x)*0.0009;
+      p.vy += (box.y+box.h*0.7-p.y)*0.0008;
+    }else{
+      p.vx += (Math.random()-.5)*0.8;
+      p.vy += (Math.random()-.5)*0.8 - 0.01;
+    }
+    p.vx *= 0.96; p.vy *= 0.96;
+    p.x += p.vx*speed; p.y += p.vy*speed;
+
+    if(p.x<box.x+8 || p.x>box.x+box.w-8) p.vx*=-1;
+    if(p.y<box.y+8 || p.y>box.y+box.h-8) p.vy*=-1;
+    p.x = clamp(p.x,box.x+8,box.x+box.w-8);
+    p.y = clamp(p.y,box.y+8,box.y+box.h-8);
+
+    if(state!=='gas' && i<90){
+      for(let j=i+1;j<Math.min(i+6,molecules.length);j++){
+        const q=molecules[j];
+        const dx=p.x-q.x, dy=p.y-q.y, d=Math.hypot(dx,dy);
+        if(d<42){
+          mctx.strokeStyle=`rgba(255,255,255,${state==='solid'?.12:.06})`;
+          mctx.beginPath();
+          mctx.moveTo(p.x,p.y); mctx.lineTo(q.x,q.y); mctx.stroke();
+        }
+      }
+    }
+    const heat = tempNorm;
+    const hue = lerp(205,15,heat);
+    mctx.beginPath();
+    mctx.arc(p.x,p.y,state==='gas'?5:7,0,Math.PI*2);
+    mctx.fillStyle=`hsl(${hue},90%,${state==='gas'?68:60}%)`;
+    mctx.fill();
+  });
+  mctx.fillStyle='rgba(255,255,255,.78)';
+  mctx.font='bold 14px Microsoft JhengHei';
+  mctx.fillText(state==='solid'?'固態粒子模型':state==='liquid'?'液態粒子模型':'氣態粒子模型', 18, 28);
+}
+
+function animate(){
+  drawField();
+  drawWater();
+  drawMolecules();
+  requestAnimationFrame(animate);
+}
+updateTemp(25);
+animate();
+
+const chatLog = document.getElementById('chatLog');
+const chatInput = document.getElementById('chatInput');
+function addMsg(text, who='bot'){
+  const div=document.createElement('div');
+  div.className='msg '+who;
+  div.textContent=text;
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+function currentStateSummary(){
+  if(T<0) return `現在是 ${T}°C，水主要呈現固態（冰），粒子活動慢、排列緊密。`;
+  if(T<100) return `現在是 ${T}°C，水主要呈現液態，粒子可以滑動流動，溫度越高蒸發越快。`;
+  return `現在是 ${T}°C，水已接近或超過沸點，氣泡與水蒸氣都會非常明顯。`;
+}
+function answerQuestion(q){
+  if(q.includes('現在') || q.includes('目前') || q.includes('這個溫度')) return currentStateSummary();
+  if(q.includes('冰') && q.includes('浮')) return '冰會浮在水上，是因為水結冰時排列變得比較疏鬆，體積變大、密度變小，所以冰會浮起來。';
+  if(q.includes('糖') || q.includes('溶解')) return '熱水中的粒子移動比較快，和糖粒接觸與碰撞的機會更多，所以通常溶解速度會比冷水快。';
+  if(q.includes('100') || q.includes('沸騰') || q.includes('冒泡')) return '水加熱到大約 100°C 時會沸騰，液體內部也能產生大量氣泡，代表液態水快速變成水蒸氣。';
+  if(q.includes('蒸發')) return '蒸發是在液體表面進行的汽化現象，不一定要到 100°C 才會發生；溫度越高，蒸發通常越快。';
+  if(q.includes('熱脹冷縮') || q.includes('膨脹') || q.includes('收縮')) return '多數物質受熱時粒子平均距離增加，所以體積膨脹；降溫時粒子靠近，體積收縮，這就是熱脹冷縮。';
+  if(q.includes('固態') || q.includes('液態') || q.includes('氣態')) return '固態粒子最緊密、位置較固定；液態粒子仍接近但能滑動；氣態粒子距離遠、運動快，容易擴散。';
+  if(q.includes('為什麼')) return '可以從粒子觀點來想：溫度越高，粒子運動越快；溫度越低，粒子運動越慢，因此會帶來凝固、蒸發、膨脹或溶解速度改變。';
+  return '我可以回答和溫度、水的三態、蒸發、沸騰、溶解、熱脹冷縮有關的問題。也可以直接問我「現在這個溫度下會發生什麼事？」';
+}
+function sendQuestion(){
+  const q = chatInput.value.trim();
+  if(!q) return;
+  addMsg(q,'user');
+  addMsg(answerQuestion(q),'bot');
+  chatInput.value='';
+}
+document.getElementById('sendBtn').onclick = sendQuestion;
+chatInput.addEventListener('keydown', e=>{ if(e.key==='Enter') sendQuestion(); });
+document.querySelectorAll('.quickq').forEach(el=>el.onclick=()=>{ const q=el.dataset.q; addMsg(q,'user'); addMsg(answerQuestion(q),'bot'); });
+</script>
+</body>
+</html>
